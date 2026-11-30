@@ -12,6 +12,7 @@ const ANSWER_TYPE_OPTIONS = [
   { value: 'howto',      label: 'How-to with multiple methods (500–1,000 words)' },
   { value: 'concept',    label: 'Concept or algorithm (≤ 1,000 words)' },
   { value: 'technology', label: 'Technology or framework (≤ 1,000 words)' },
+  { value: 'comparison', label: 'Comparison: X vs Y, differences between (≤ 1,000 words)' },
 ];
 
 const LANGUAGES = ['Python', 'Java', 'JavaScript', 'TypeScript', 'C++', 'C#', 'C', 'Go', 'Rust', 'Ruby', 'PHP', 'Kotlin', 'Swift', 'SQL', 'Bash', 'R', 'Scala', 'Dart'];

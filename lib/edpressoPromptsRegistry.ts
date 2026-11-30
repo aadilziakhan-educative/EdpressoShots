@@ -28,3 +28,5 @@ export const edpressoFaqSearchTermsPrompt     = registerPrompt('edpresso-faq-sea
 export const edpressoFaqLinkPrompt            = registerPrompt('edpresso-faq-link',            P.edpressoFaqLinkPrompt,            'edpresso');
 export const edpressoFaqAnswerPrompt          = registerPrompt('edpresso-faq-answer',          P.edpressoFaqAnswerPrompt,          'edpresso');
 export const edpressoAssessPrompt             = registerPrompt('edpresso-assess',              P.edpressoAssessPrompt,             'edpresso');
+export const edpressoClaimCheckPrompt         = registerPrompt('edpresso-claim-check',         P.edpressoClaimCheckPrompt,         'edpresso');
+export const edpressoMessageReproPrompt       = registerPrompt('edpresso-message-repro',       P.edpressoMessageReproPrompt,       'edpresso');

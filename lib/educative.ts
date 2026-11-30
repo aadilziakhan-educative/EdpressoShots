@@ -860,3 +860,32 @@ export async function pushAnswerDraft(args: {
     ...(args.replaceExisting ? { replacedExisting: true } : {}),
   };
 }
+
+// Raw editor data of an Answer: settings plus its block list, for patching blocks in place.
+export async function getAnswerBlocks(shotId: string): Promise<{ shot: any; blocks: any[] }> {
+  const shot = await educativeFetch(ENDPOINTS.save(shotId), { method: 'GET' });
+  let c: any = shot?.content;
+  if (typeof c === 'string') { try { c = JSON.parse(c); } catch { c = []; } }
+  const blocks: any[] = Array.isArray(c) ? c : Array.isArray(c?.content) ? c.content : [];
+  return { shot, blocks };
+}
+
+// Saves a block list to an Answer as an unpublished draft, keeping its title, tags, URL, and settings.
+export async function saveAnswerBlocks(shotId: string, blocks: any[], imageIds: string[] = []): Promise<void> {
+  const { shot: cur } = await getAnswerBlocks(shotId);
+  const shot = {
+    title: cur.title || '',
+    tags: cur.tags || '',
+    programming_tags: cur.programming_tags || '',
+    topic_tags: cur.topic_tags || '',
+    url: cur.url || '',
+    docker: cur.docker && typeof cur.docker === 'object' ? cur.docker : EMPTY_DOCKER,
+    canonical_url: cur.canonical_url || '',
+  };
+  const body = { ...shot, content: JSON.stringify({ shotId, ...shot, content: blocks }), action: 'all', image_ids: JSON.stringify(imageIds) };
+  await educativeFetch(ENDPOINTS.save(shotId), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'Content-Encoding': 'deflate', 'X-ETag': 'overwrite' },
+    body: zlib.deflateSync(JSON.stringify(body), { level: 9 }),
+  });
+}
