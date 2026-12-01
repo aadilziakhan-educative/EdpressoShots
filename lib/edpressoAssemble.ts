@@ -65,6 +65,9 @@ export function normalizeKeywordSyntax(md: string): string {
     })
     // An unpaired marker left over is dropped.
     .replace(/[ \t]?#key#[ \t]?/g, ' ')
+    // A popup that ends its sentence: readers see only the term, so the next sentence would run on
+    // ("runs in linear time In CPython"). Add the full stop after the closing marker.
+    .replace(/(\u0000KEY\d+\u0000)([ \t]+)(?=[A-Z][a-z])/g, '$1.$2')
     .replace(/\u0000KEY(\d+)\u0000/g, (_m, i) => kept[Number(i)]);
 }
 

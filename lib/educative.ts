@@ -780,7 +780,11 @@ export async function readAnswerForReview(shotId: string): Promise<{ title: stri
   const blocks: any[] = Array.isArray(c) ? c : Array.isArray(c?.content) ? c.content : [];
   const stats: Record<string, number | string> = { blocks: blocks.length };
   const bump = (k: string) => { stats[k] = Number(stats[k] || 0) + 1; };
-  const strip = (h: string) => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+  // Inline tags vanish without a space (so "<code>x</code>," reads "x,"); block tags become spaces.
+  const strip = (h: string) => String(h || '')
+    .replace(/<\/?(code|em|strong|b|i|a|span)\b[^>]*>/gi, '').replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ').trim();
   const parts: string[] = [];
   for (const b of blocks) {
     const ct = b?.content || {};

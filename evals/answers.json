@@ -1,0 +1,125 @@
+{
+ "note": "Fixed eval set. Run with: npx tsx --env-file=.env.local scripts/eval.ts [run|score] \u2014 runs use skipEducative, so no Educative draft is created or overwritten. existingAnswerUrl is kept only so revamp checks see the old content.",
+ "cases": [
+  {
+   "faqs": "What does write () do in C?\nWhat does write () return?\nWhat is a write function?\nIs C the hardest code?\nCan I learn C in 15 days?\nWhich are the 32 keywords in C?",
+   "keywords": "",
+   "language": "C",
+   "answerType": "auto",
+   "competitorUrls": "",
+   "courseLinks": "https://www.educative.io/courses/learn-c\nhttps://www.educative.io/courses/c-programming-experienced-devs",
+   "existingAnswerUrl": "https://www.educative.io/editor/answereditor/6106789462147072",
+   "title": "What is the write() function in C?"
+  },
+  {
+   "faqs": "Which is better, Linux or Windows or Mac?\nWhat is the difference between macOS and Linux?\nWhy do hackers prefer Linux?\nWhat is the oldest operating system still in use today?\nIs Linux safer than macOS?\nWhich is the fastest operating system?\nWhat are the 7 types of OS?",
+   "keywords": "",
+   "language": "",
+   "answerType": "auto",
+   "competitorUrls": "https://www.pcmag.com/picks/windows-vs-macos-vs-chrome-os-vs-linux-ultimate-operating-system-showdown",
+   "courseLinks": "https://www.educative.io/courses/guide-to-bash-programming\nhttps://www.educative.io/courses/operating-systems-virtualization-concurrency-persistence",
+   "existingAnswerUrl": "https://www.educative.io/editor/answereditor/4874888109883392",
+   "title": "Differences between Windows, macOS, and Linux operating systems"
+  },
+  {
+   "faqs": "What is reverse) in Python?\nWhy does :- 1 reverse?\nDoes reverse () work on strings?\nHow to use reversed)?\nWhat does reverse() do?\nHow do you flip a string backwards?\nHow to reverse a string in Python?\nWhat does reverse) do in Java?\nHow to reverse words in a string?",
+   "keywords": "",
+   "language": "Python",
+   "answerType": "auto",
+   "competitorUrls": "https://www.geeksforgeeks.org/python/reverse-string-python-5-different-ways/\nhttps://www.w3schools.com/python/python_howto_reverse_string.asp",
+   "courseLinks": "https://www.educative.io/courses/learn-python-3-complete-guide\nhttps://www.educative.io/courses/python-brain-teasers",
+   "existingAnswerUrl": "https://www.educative.io/editor/answereditor/5950966406840320",
+   "title": "How do you reverse a string in Python?"
+  },
+  {
+   "faqs": "Can you use Regex in R?\nWhat is grep used for?\nHow to check if a string contains a substring in R?\nWhy is Regex used?\nWhat is this /\\ s +/?\nIs regex faster than contains?\nWhat is \\\\ 1 in RegEx?\nWhat does \\\\ stand for?\nWhat does * represent in RegEx?",
+   "keywords": "",
+   "language": "R",
+   "answerType": "auto",
+   "competitorUrls": "",
+   "courseLinks": "https://www.educative.io/courses/learn-r\nhttps://www.educative.io/courses/regular-expressions-programmers",
+   "existingAnswerUrl": "https://www.educative.io/editor/answereditor/4947662717059072",
+   "title": "What is the grepl() function in R?"
+  },
+  {
+   "faqs": "What does %>% mean in RStudio?\nWhat does \"as factor\" mean?\nWhat does as_factor do in R?\nWhat does data do in R?",
+   "keywords": "",
+   "language": "R",
+   "answerType": "auto",
+   "competitorUrls": "",
+   "courseLinks": "https://www.educative.io/courses/learn-r\nhttps://www.educative.io/courses/introduction-to-data-analysis-and-visualization-with-r",
+   "existingAnswerUrl": "https://www.educative.io/editor/answereditor/4983197259005952",
+   "title": "What is the as.factor() function in R?"
+  },
+  {
+   "faqs": "What is Morris traversal used for?\nWhat are the three types of traversal?\nWhat is Morris preorder traversal?\nWhich traversal is BFS?\nHow to perform in order traversal?\nWhat is preorder vs PostOrder?\nWhat is BFS full form?\nDoes BFS use LiFO or FIFO?\nWhich traversal is DFS?",
+   "keywords": "",
+   "language": "Python",
+   "answerType": "auto",
+   "competitorUrls": "https://www.geeksforgeeks.org/dsa/inorder-tree-traversal-without-recursion-and-without-stack/\nhttps://medium.com/@vansh.agg003/binary-tree-inorder-traversal-morris-traversal-46014d02d4e8",
+   "courseLinks": "https://www.educative.io/courses/learn-data-structures-and-algorithms\nhttps://www.educative.io/courses/grokking-coding-interview-in-python",
+   "existingAnswerUrl": "https://www.educative.io/editor/answereditor/4772010880139264",
+   "title": "What is Morris traversal?"
+  },
+  {
+   "faqs": "How to use read() in C?\nHow does file read) work?\nWhat does the read() method do when used on a file object?\nWhich function is used to write content to a file: read () write () append () open ()?",
+   "keywords": "",
+   "language": "C",
+   "answerType": "auto",
+   "competitorUrls": "",
+   "courseLinks": "https://www.educative.io/courses/c-plus-plus-high-performance\nhttps://www.educative.io/courses/learn-c",
+   "existingAnswerUrl": "https://www.educative.io/editor/answereditor/5984724948090880",
+   "title": "Read data from a file using read() in C"
+  },
+  {
+   "title": "How to resolve \"normal site-packages is not writable\" in Python",
+   "faqs": "How do I give permission to a Python file?\nHow do I install pip in my Python?\nHow to resolve module not found error in Python?\nHow to fix errno 2 in Python?\nHow to fix a TypeError in Python?",
+   "keywords": "",
+   "language": "Python",
+   "answerType": "auto",
+   "competitorUrls": "",
+   "courseLinks": "https://www.educative.io/courses/learn-python-3-complete-guide",
+   "existingAnswerUrl": "https://www.educative.io/editor/answereditor/5324467502579712"
+  },
+  {
+   "title": "What is a unified process model?",
+   "faqs": "What is UML and why is it used?\nWhat is psp and tsp?\nWhat are the types of process models?\nWhat are the four phases of the Unified Process?\nWhat is the 40/20/40 rule in software engineering?\nIs coding a dead-end job?\nWhat is L1, L2, L3, and L4 in software engineering?\nWhat is the 80/20 rule in coding?",
+   "keywords": "",
+   "language": "",
+   "answerType": "auto",
+   "competitorUrls": "",
+   "courseLinks": "https://www.educative.io/courses/software-architecture-in-applications\nhttps://www.educative.io/courses/grokking-the-low-level-design-interview-using-ood-principles",
+   "existingAnswerUrl": "https://www.educative.io/editor/answereditor/6540051991494656"
+  },
+  {
+   "title": "How to reset a Git branch to a remote repository",
+   "faqs": "How do I delete a git branch both locally and remotely?\nHow do I push a new branch to a remote repository?\nHow to force push to a remote branch?\nHow do I switch to a remote git branch?\nDoes git push push to remote?\nHow do I push a git repository to another repository?\nShould I commit or push first?\nWhat is a remote branch in git?\nHow to switch branches in git without losing changes?\nHow do I push into a new branch?\nHow to force local git branch to match remote?",
+   "keywords": "",
+   "language": "",
+   "answerType": "auto",
+   "competitorUrls": "",
+   "courseLinks": "https://www.educative.io/courses/github-copilot\nhttps://www.educative.io/courses/learn-git\nhttps://www.educative.io/courses/codebase-github-api-python",
+   "existingAnswerUrl": "https://www.educative.io/editor/answereditor/4956494640447488"
+  },
+  {
+   "title": "What is the __str__ method in Python?",
+   "faqs": "Is python faster than C?\nWhy use if __ name __ == '__ main __'?\nWhat is __str__(self)?\nWhen to use _ and __ in Python?\nWhat does def__init__ mean?",
+   "keywords": "",
+   "language": "Python",
+   "answerType": "auto",
+   "competitorUrls": "",
+   "courseLinks": "https://www.educative.io/courses/learn-python-3-complete-guide",
+   "existingAnswerUrl": "https://www.educative.io/editor/answereditor/5797492099645440"
+  },
+  {
+   "title": "How to represent null values in YAML",
+   "faqs": "What does a YAML file do?\nIs null 0 or 1?\nHow to fix NULL values?\nWhat are NULL values?\nWhat to use instead of NULL?",
+   "keywords": "",
+   "language": "",
+   "answerType": "auto",
+   "competitorUrls": "",
+   "courseLinks": "https://www.educative.io/courses/introduction-to-yaml",
+   "existingAnswerUrl": "https://www.educative.io/editor/answereditor/6183653034164224"
+  }
+ ]
+}

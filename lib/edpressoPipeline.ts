@@ -42,6 +42,9 @@ import {
   edpressoAssessPrompt,
   edpressoClaimCheckPrompt,
   edpressoMessageReproPrompt,
+  edpressoBehaviorClaimsPrompt,
+  edpressoBehaviorFixPrompt,
+  edpressoRepetitionPrompt,
 } from './edpressoPromptsRegistry';
 import { sanitizeText } from './transforms';
 import { generateGptImage, slugify } from './imageGen';
@@ -72,6 +75,7 @@ export interface EdpressoInput {
   existingAnswerUrl?: string; // optional editor link of an Answer whose content this Shot replaces
   relatedAnswers?: string;    // optional series or prerequisite Answer links, one per line (max 2)
   relatedSentence?: string;   // optional sentence for the Callout that links them
+  skipEducative?: boolean;    // evals: generate locally, never create or overwrite an Educative draft
 }
 
 interface AnswerTypeSpec {
@@ -109,7 +113,7 @@ Omit: callout quote, history, quiz, slides, and tables (unless the fix differs b
 Order:
 1. Direct answer: one or two sentences (at most 50 words) that answer the title on their own, with the practical recommendation. Then the hook: a Callout widget with a real, relevant quote or a surprising fact, or a concrete scenario that opens the first paragraph.
 2. Key takeaways blockquote with 3–4 specific bullets (never a restated parameter list).
-3. "## What is <function>?" — a 40–60 word definition: what it does, what it returns, where it lives (module, class, or header), what its name stands for if it is an abbreviation, and since which version if relevant. Name the creator of the library or language in one clause when the research has it.
+3. "## What is <function>?" — a 40–60 word definition: what it does, what it returns, where it lives (module, class, or header), what its name stands for if it is an abbreviation, and since which version if relevant.
 4. One or two sentences of motivation, tied to the hook: when a developer needs it, including the operations or scenarios that make it relevant (for example, which operations produce NaN for is_nan()).
 5. "### Syntax" — the signature as a short fenced snippet (not a [code] tag, since a signature cannot run).
 6. "### Parameters" — each parameter with its type and meaning (a table if there are three or more).
@@ -129,7 +133,7 @@ Order:
 1. Direct answer: one or two sentences (at most 50 words) that answer the title on their own, with the practical recommendation. Then the hook: a Callout widget with a real, relevant quote or a surprising fact, or a concrete scenario that opens the first paragraph.
 2. Key takeaways blockquote with 4–6 specific bullets (one per method, plus when to use which).
 3. Opening tied to the hook: why this task matters, in one or two sentences tied to the running example (real-world uses only if they connect to it), and a short bulleted preview of the methods covered.
-4. A "What is…" section with a 40–60 word definition of the underlying concept (for example, what a random number or string concatenation is), with the creator and year of the tool or language in one clause when the research has it.
+4. A "What is…" section with a 40–60 word definition of the underlying concept (for example, what a random number or string concatenation is). No history: creators and release years are filler in a how-to.
 5. One section per method, headed "Method N: <method>" or "N. <Action> using <method>", ordered from the most common or simplest to the most specialized. Every method uses the same running example. For each: one or two sentences on what it is and when to use it (naming the line that does the work), numbered steps if setup is needed, a runnable [code] tag with a unique keyword-rich caption, a line-by-line explanation of the key lines, and 1–2 "Pros:" and "Cons:" bullets. Add a Note blockquote for gotchas (thread safety, type conversion, security).
 6. A Pause and think widget after the method that raises the likeliest question.
 7. A comparison table of all methods (use case, strengths, limitations or performance) with a title, followed by a short "how to choose" section. When methods give different results on some input, include one short program that runs them on that input and prints the difference.
@@ -147,6 +151,7 @@ Order:
 3. "## What is <concept>?" — a 40–60 word definition, then history (who introduced it and when) if relevant, and what the name stands for if it is an abbreviation.
 4. One section on why it matters and the problem it solves (never two sections making the same point), with a concrete example using real values. Real-world uses only where they connect to that example.
 5. "## How <concept> works" — for an algorithm or procedure, its steps as a numbered list: the general procedure, true for any input, one or two lines per step ("1. Set curr to the root.", "2. If curr has no left child, visit it and move right."). Use "### Step 1: …" subheadings instead only when a step needs a paragraph, code, or an image. A concept that isn't a procedure explains its parts instead.
+Items 6–8 apply only to an algorithm or data structure (something a program executes on data). For a process, methodology, model, principle, or architecture (for example a software process model or a design principle), skip them: no Slides dry run, no program, and no Complexity section; show the concrete example in prose or a table instead, and put the Pause and think widget after "How it works".
 6. The dry run: one sentence introducing it, then a Slides widget that applies those steps to the concrete example, one slide per step. Don't retell the slides in prose afterward; at most one sentence on the result.
 7. Code: a runnable [code] tag on the same example as the dry run, after it, with the line-by-line explanation directly under the program (no separate "Line-by-line explanation" section). A Pause and think widget after the dry run or the code, on the likeliest confusion.
 8. Complexity: time and space in one or two sentences with the reasoning (why each bound holds), plus a row in the comparison table if there is one. Use a LaTeX widget only for a real formula (a recurrence, a probability, a cost function), never for a bare bound such as O(n) or O(1).
@@ -796,6 +801,99 @@ export async function addTransitions(md: string, title: string): Promise<{ markd
 // ---- Code: line-number comments, line references, and running every program. ----
 
 const CODE_TAG_RE = /\[code\]([\s\S]*?)\[\/code\]/g;
+
+// Applies the repetition editor's plan. Edits may only cut or shorten prose; code, tables, images, headings,
+// FAQ questions, and widgets other than the FAQ are off limits, links and popups must survive, at least 3
+// takeaways stay, code line explanations and the first sentence under a heading are kept, and the editor can't remove
+// more than 12% of the body. Sentence edits run before section drops, so a dropped section never held the kept copy of an idea.
+export function applyRepetitionPlan(md: string, plan: any, opts: { courseLinks: string[]; keepClosing: boolean }) {
+  const applied: any[] = [], skipped: any[] = [];
+  const startWords = countBodyWords(md);
+  const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const marker = /^(>\s*)?([-*]|\d+\.)\s+/;
+  let out = md;
+
+  for (const e of Array.isArray(plan?.edits) ? plan.edits : []) {
+    const original = String(e?.original || '').trim().replace(marker, '');
+    const corrected = String(e?.corrected ?? '').trim().replace(marker, '');
+    const skip = (reason: string) => skipped.push({ original, reason });
+    if (original.length < 15) { skip('too short'); continue; }
+    const idx = out.indexOf(original);
+    if (idx < 0) { skip('not found'); continue; }
+    if (out.indexOf(original, idx + 1) >= 0) { skip('appears more than once'); continue; }
+    const guarded = [/\[code\][\s\S]*?\[\/code\]/g, /\[image\][\s\S]*?\[\/image\]/g, /\[table\][\s\S]*?\[\/table\]/g,
+      /\[\[(?!FAQ widget)([A-Za-z ]+) widget\]\][\s\S]*?\[\[\/\1 widget\]\]/g, /^#{1,6} .*$/gm, /^\s*Q:.*$/gm];
+    if (guarded.some((re) => [...out.matchAll(re)].some((g) => idx < g.index! + g[0].length && idx + original.length > g.index!))) { skip('protected element'); continue; }
+    const introEnd = out.search(/\n\s*\n/);
+    if (introEnd < 0 || idx < introEnd) { skip('direct answer'); continue; }
+    if (corrected) { skip('only whole repeated sentences are cut; shortened rewrites lose facts'); continue; }
+    // The idea must still be stated somewhere else, in text this pass hasn't cut.
+    const keptIn = String(e?.keptIn || '').trim().replace(marker, '');
+    const keptAt = keptIn.length >= 15 ? out.indexOf(keptIn) : -1;
+    if (keptAt < 0 || (keptAt < idx + original.length && keptAt + keptIn.length > idx)) { skip('no other place keeps the idea'); continue; }
+    if (/^\s*\*\*Lines? \d/.test(out.slice(out.lastIndexOf('\n', idx) + 1, idx + 12)) || /^\*?\*?Lines? \d+/.test(original)) { skip('code line explanation'); continue; }
+    if (/(^|\n)#{2,4} [^\n]*\n+$/.test(out.slice(Math.max(0, idx - 200), idx))) { skip('topic sentence under a heading'); continue; }
+    const head = out.slice(0, idx).match(/^#{2,3} (.*)$/gm)?.pop() || '';
+    if (/^#{2,3} (syntax|parameters?|return value)\b/i.test(head)) { skip('reference section'); continue; }
+    const urls = original.match(/\]\([^)\s]+\)/g) || [];
+    if (urls.some((u) => !corrected.includes(u))) { skip('would drop a link'); continue; }
+    if ((original.match(/#key#/g) || []).length !== (corrected.match(/#key#/g) || []).length) { skip('would break a popup'); continue; }
+    const lineStart = out.lastIndexOf('\n', idx) + 1;
+    const lineEndRaw = out.indexOf('\n', idx);
+    const lineEnd = lineEndRaw < 0 ? out.length : lineEndRaw;
+    const line = out.slice(lineStart, lineEnd);
+    let next: string;
+    const isTakeaway = /^>\s*[-*]\s/.test(line);
+    if (isTakeaway && corrected) { skip('takeaways are deleted or kept, never shortened'); continue; }
+    if (/^\s*A:/.test(line)) { skip('FAQ answers are not cut'); continue; }
+    if (/^\s*A:/.test(line)) {
+      const rest = (line.slice(0, idx - lineStart) + corrected + line.slice(idx - lineStart + original.length)).replace(/^\s*A:\s*/, '');
+      if (words(rest.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')) < 6) { skip('would leave an FAQ without an answer'); continue; }
+    }
+    // A note or callout whose only sentence is cut goes away whole, label included.
+    const labelOnly = (l: string) => !l.replace(marker, '').replace(/^>\s*/, '').replace(/^\*\*[^*]{1,30}:\*\*/, '').trim();
+    const wholeLine = !corrected && (line.replace(marker, '').replace(/^>\s*/, '').trim() === original
+      || labelOnly(line.slice(0, idx - lineStart) + line.slice(idx - lineStart + original.length)));
+    if (wholeLine) {
+      if (isTakeaway) {
+        const block = out.slice(0, lineEnd).split('\n').reverse();
+        const takeaways = (() => { let n = 0; for (const l of out.slice(lineStart).split('\n')) { if (/^>\s*[-*]\s/.test(l)) n++; else if (!/^>/.test(l)) break; } for (const l of block.slice(1)) { if (/^>\s*[-*]\s/.test(l)) n++; else if (!/^>/.test(l)) break; } return n; })();
+        if (takeaways <= 3) { skip('would leave fewer than 3 takeaways'); continue; }
+      }
+      const before = out.slice(0, lineStart);
+      let after = out.slice(Math.min(out.length, lineEnd + 1));
+      if (before.endsWith('\n\n') && after.startsWith('\n')) after = after.slice(1);
+      next = before + after;
+    } else {
+      const newLine = (line.slice(0, idx - lineStart) + corrected + line.slice(idx - lineStart + original.length)).replace(/ {2,}(?=\S)/g, ' ').replace(/ +([.,;:])/g, '$1');
+      if (labelOnly(newLine.replace(/^\s*A:\s*/, ''))) { skip('would empty the line'); continue; }
+      next = out.slice(0, lineStart) + newLine + out.slice(lineEnd);
+    }
+    if (countBodyWords(next) < startWords * 0.88) { skip('cut limit reached'); continue; }
+    out = next;
+    applied.push({ kind: corrected ? 'shorten' : 'delete', original, corrected, keptIn, why: String(e?.why || '') });
+  }
+  for (const h of Array.isArray(plan?.dropSections) ? plan.dropSections : []) {
+    const heading = String(h || '').replace(/^#+\s*/, '').trim();
+    if (!heading) continue;
+    const m = new RegExp(`^##\\s+${esc(heading)}\\s*$`, 'm').exec(out);
+    if (!m) { skipped.push({ section: heading, reason: 'heading not found' }); continue; }
+    if (opts.keepClosing && /which should you choose/i.test(heading)) { skipped.push({ section: heading, reason: 'required closing' }); continue; }
+    if (/^(what (is|are)|how\b|syntax|parameters|return value|example|steps?\b)/i.test(heading)) { skipped.push({ section: heading, reason: 'core section' }); continue; }
+    const rest = out.slice(m.index + m[0].length);
+    const end = rest.search(/^(#{1,2} |\[\[|EDPWIDGET)/m);
+    const body = rest.slice(0, end < 0 ? rest.length : end);
+    if (/\[code\]|\[image\]|\[table\]|\[\[/.test(body)) { skipped.push({ section: heading, reason: 'holds an element' }); continue; }
+    if (opts.courseLinks.some((u) => body.includes(u))) { skipped.push({ section: heading, reason: 'holds a course link' }); continue; }
+    if (words(body) > 150) { skipped.push({ section: heading, reason: 'too long to drop' }); continue; }
+    if (applied.some((a) => a.keptIn && body.includes(a.keptIn))) { skipped.push({ section: heading, reason: 'keeps an idea cut elsewhere' }); continue; }
+    out = `${out.slice(0, m.index).replace(/\n+$/, '')}\n\n${rest.slice(body.length).replace(/^\n+/, '')}`;
+    applied.push({ kind: 'section', heading });
+  }
+
+  return { markdown: out, applied, skipped };
+}
 const FENCE_IN_TAG_RE = /(```[^\n]*\n)([\s\S]*?)(```)/;
 
 // Models "count" lines by writing a comment-only line ("# 1", "// 2") before each code line, or a
@@ -906,7 +1004,8 @@ export function unifySubscripts(md: string): string {
 
 // A heading that only labels the widget under it ("## Quiz", "## FAQ") duplicates the widget's own title.
 export function dropWidgetHeadings(md: string): string {
-  return md.replace(/^#{2,3}\s*(quiz|faqs?|frequently asked questions|pause and think|test your (knowledge|understanding))\s*\n+(?=\s*(\[\[(Quiz|FAQ|Pause and think) widget\]\]|EDPWIDGET\d+TOKEN))/gim, '');
+  // A widget heading goes whether the widget follows directly or after a one-paragraph lead-in.
+  return md.replace(/^#{2,3}\s*(quiz|faqs?|frequently asked questions|pause and think|test your (knowledge|understanding))\s*\n+(?=(?:[^\n#\[][^\n]*\n+)?\s*(\[\[(Quiz|FAQ|Pause and think) widget\]\]|EDPWIDGET\d+TOKEN))/gim, '');
 }
 
 // FAQs that ask the same thing in other words: the later one goes (author FAQs are listed first).
@@ -949,6 +1048,23 @@ export function cleanTakeaways(md: string): string {
 
 // A "What is <title>?" heading only reads right when the title is a noun phrase naming one thing.
 // "What is Differences between A and B?" and "What is How to X?" are rewritten.
+// Removes links to the given pages (keeping the anchor text), outside code.
+export function stripLinksTo(md: string, urls: Set<string>): string {
+  return md.split(/(\[code\][\s\S]*?\[\/code\]|```[\s\S]*?```)/).map((seg, i) => (i % 2 ? seg
+    : seg.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (m, text, url) => (urls.has(normalizeUrl(url)) ? text : m)))).join('');
+}
+
+// Added FAQ questions (not the author's, which stay word for word) end at their question mark:
+// "What happens if `__str__` is missing? (fallback behavior)" → "What happens if `__str__` is missing?".
+export function cleanAddedFaqQuestions(md: string, authorFaqs: string[]): string {
+  const keep = new Set(authorFaqs.map((q) => q.trim()));
+  return md.replace(/\[\[FAQ widget\]\][\s\S]*?\[\[\/FAQ widget\]\]/, (block) => block.replace(/^(\s*Q:\s*)(.+)$/gm, (line, pre, q: string) => {
+    if (keep.has(q.trim())) return line;
+    const m = q.match(/^([^?]+\?)\s*\(.*\)\s*$/);
+    return m ? `${pre}${m[1]}` : line;
+  }));
+}
+
 export function fixWhatIsHeadings(md: string): string {
   return md.split('\n').map((l) => {
     const m = l.match(/^(#{2,3}\s+)What (?:is|are) (.+?)\??\s*$/i);
@@ -986,12 +1102,25 @@ const LANG_TOKENS: Record<string, string[]> = {
   python: ['python'], java: ['java'], javascript: ['javascript', 'js', 'nodejs', 'node'], typescript: ['typescript', 'ts'],
   go: ['golang', 'go'], 'c++': ['cpp', 'c++'], c: ['c'], 'c#': ['csharp', 'c#'], ruby: ['ruby'], php: ['php'],
   rust: ['rust'], kotlin: ['kotlin'], swift: ['swift'], r: ['r'], scala: ['scala'], perl: ['perl'], dart: ['dart'],
-  julia: ['julia'], haskell: ['haskell'], elixir: ['elixir'], bash: ['bash', 'shell'],
+  julia: ['julia'], haskell: ['haskell'], elixir: ['elixir'], bash: ['bash', 'shell', 'linux', 'unix', 'powershell'],
 };
-export function otherLanguage(url: string, title: string, language: string): string {
+// Only task and API pages are language-bound ("How to … in Go", "The pipe operator in Linux", "write()
+// function in C"); a concept page in another language ("What is a binary search tree?") still teaches it.
+export function isTaskOrApiPage(url: string, title: string): boolean {
+  const slug = (url.split('/').filter(Boolean).pop() || '').toLowerCase();
+  const t = `${title} ${slug.replace(/-/g, ' ')}`.toLowerCase();
+  return /^\s*how (to|do|can)\b/.test(title.toLowerCase()) || /^how-(to|do|can)-/.test(slug) || /\(\)/.test(title)
+    || /\b(function|method|operator|command|syntax|keyword|module|package|library|api|error|exception)\b/.test(t);
+}
+// An Answer without a programming language (YAML, Git, a process model) owns only the languages its own
+// title names, so a task page in any other language ("How to check if a string is empty in Golang") is rejected.
+export function otherLanguage(url: string, title: string, language: string, answerTitle = ''): string {
   const lang = String(language || '').toLowerCase().trim();
-  if (!lang || lang === 'none') return '';
-  const own = new Set([lang, ...(LANG_TOKENS[lang] || [])]);
+  if (!isTaskOrApiPage(url, title)) return '';
+  const answerWords = ` ${answerTitle.toLowerCase().replace(/[^a-z0-9+#]+/g, ' ')} `;
+  const own = !lang || lang === 'none'
+    ? new Set(Object.entries(LANG_TOKENS).filter(([, toks]) => toks.some((t) => t.length > 2 && answerWords.includes(` ${t} `))).flatMap(([n, toks]) => [n, ...toks]))
+    : new Set([lang, ...(LANG_TOKENS[lang] || [])]);
   const slug = (url.split('/').filter(Boolean).pop() || '').toLowerCase();
   const slugTokens = slug.split('-');
   // Language names in titles and slugs appear as "in <lang>" or "<lang>'s"; single letters only at the end.
@@ -1006,6 +1135,25 @@ export function otherLanguage(url: string, title: string, language: string): str
     }
   }
   return '';
+}
+
+
+// A "Check your understanding…" lead-in whose Quiz was never added (or was dropped) is removed.
+export function removeOrphanQuizLeadIn(md: string): string {
+  return md.replace(/(^|\n\n)((?:Check|Test) (?:your|the key)[^\n]*(?:understanding|knowledge|ideas|quiz|questions)[^\n]*)(?=\n\n|$)/gi, (m, pre, lead, offset: number) => {
+    const rest = md.slice(offset + m.length).replace(/^\s+/, '');
+    return /^(\[\[Quiz widget\]\]|EDPWIDGET\d+TOKEN)/.test(rest) && !/^\[\[FAQ widget\]\]/.test(rest) ? m : pre;
+  });
+}
+
+// The FAQ widget comes last. A section written after it (a closing "## Choosing …") moves above it.
+export function moveSectionsBeforeFaq(md: string): string {
+  const m = md.match(/\[\[FAQ widget\]\][\s\S]*?\[\[\/FAQ widget\]\]/);
+  if (!m) return md;
+  const end = m.index! + m[0].length;
+  const after = md.slice(end).trim();
+  if (!after) return md;
+  return `${md.slice(0, m.index!).replace(/\s+$/, '')}\n\n${after}\n\n${m[0]}\n`;
 }
 
 // ---- Terminal widget: only for command-line topics. ----
@@ -1360,8 +1508,10 @@ export async function runEdpressoPipeline(input: EdpressoInput, emit: Emit): Pro
   };
   const stage = async <T,>(name: string, fn: () => Promise<T>): Promise<T> => {
     emit({ type: 'stage', name, status: 'start' });
+    const t0 = Date.now();
     try {
       const result = await fn();
+      console.log(`[edpresso:timing] ${title} | ${name} | ${((Date.now() - t0) / 1000).toFixed(1)}s`);
       emit({ type: 'stage', name, status: 'done' });
       return result;
     } catch (e: any) {
@@ -1848,6 +1998,8 @@ export async function runEdpressoPipeline(input: EdpressoInput, emit: Emit): Pro
     const prose = body.replace(CODE_TAG_RE, ' ').replace(/```[\s\S]*?```/g, ' ');
     const quoted = [...new Set([...prose.matchAll(/`([^`\n]{12,200})`/g)].map((m) => m[1]))]
       .filter((q) => MSG_RE.test(q) && /\s/.test(q) && !/^[\w.$]+\(.*\)$/.test(q.trim()))
+      // Text between two inline-code spans (", which is invalid for ") is not a quote.
+      .filter((q) => !/^[\s,.;:)]/.test(q) && !/\s$/.test(q))
       .filter((q) => !outputs.includes(q.toLowerCase().replace(/\s+/g, ' ')))
       .slice(0, 6);
     const messages: any[] = [];
@@ -1880,8 +2032,70 @@ export async function runEdpressoPipeline(input: EdpressoInput, emit: Emit): Pro
       }
       stageLog('claim-check-messages', prompt, { quoted }, { messages });
     }
+    // (B2) Answers without a runnable language can't reproduce a message, so a quoted message must come
+    // from the research. One presented as an error, warning, or symptom that the research never shows is
+    // invented (for example "it can trigger confusion such as `Incomplete requirements baseline`"): the
+    // sentence is rewritten without it.
+    if (!lang || lang === 'none') {
+      const researchN = String(research || '').toLowerCase().replace(/\s+/g, ' ');
+      const sentences = prose.split(/(?<=[.!?])\s+|\n+/);
+      const invented = [...new Set([...prose.matchAll(/`([A-Za-z][^`\n]{8,120})`/g)].map((m) => m[1]))]
+        .filter((q) => q.trim().split(/\s+/).length >= 3 && !/[(){}=$\\<>|*[\]]|--|\/|^(git|pip|python|npm|yaml|sudo|cd|ls)\b/i.test(q))
+        .filter((q) => !researchN.includes(q.toLowerCase().replace(/\s+/g, ' ')) && !outputs.includes(q.toLowerCase().replace(/\s+/g, ' ')))
+        .map((q) => ({ q, sentence: sentences.find((s) => s.includes(`\`${q}\``)) || '' }))
+        .filter((x) => !/^[\s,.;:)]/.test(x.q) && x.sentence && /\b(error|errors|message|warning|warns|trigger|triggers|fails?|failure|confusion|symptom|prints|reports|says|shows|mistake|trade-off)\b/i.test(x.sentence))
+        .slice(0, 4);
+      for (const x of invented) {
+        let rewritten = '';
+        try {
+          rewritten = String((parseJsonLoose(await openaiJSON(`This sentence from an Educative Answer quotes a message in backticks that no source confirms, so it is probably invented: \`${x.q}\`.\nSentence: ${x.sentence}\n\nRewrite the sentence without the quoted message, keeping its real point (the cause and the fix) in plain words. Don't add new facts. Return ONLY JSON: { "sentence": "<rewritten sentence>" }`, OPENAI_LIGHT)) as any)?.sentence || '').trim();
+        } catch (e: any) { if (getAbortSignal()?.aborted) throw e; }
+        if (!rewritten || rewritten.includes(x.q) || rewritten.length > x.sentence.length + 160 || !body.includes(x.sentence)) { messages.push({ quoted: x.q, invented: true, applied: false }); continue; }
+        body = body.replace(x.sentence, () => rewritten);
+        applied.push({ kind: 'invented-message', original: x.sentence, corrected: rewritten });
+      }
+    }
     if (applied.length) draft = restoreWidgets(body, blocks);
-    const result = { applied, messages, checkedMessages: quoted.length };
+    // (C) Behavior claims in the prose (including FAQ answers), each tested by a tiny program; a false
+    // claim is corrected everywhere it is stated.
+    const behavior: any[] = [];
+    if (lang && lang !== 'none') {
+      const prose = draft.replace(CODE_TAG_RE, '[program]').replace(/\[image\][\s\S]*?\[\/image\]/g, '').slice(0, 14000);
+      const prompt = edpressoBehaviorClaimsPrompt({ title, language: lang, text: prose });
+      let claims: any[] = [];
+      try { claims = (parseJsonLoose(await openaiJSON(prompt)) as any)?.claims || []; } catch (e: any) { if (getAbortSignal()?.aborted) throw e; }
+      const tested = await mapLimit(claims.slice(0, 8), 3, async (c: any) => {
+        if (!c?.program) return null;
+        let r = await runCode(lang, String(c.program));
+        if (!/CLAIM:/i.test(`${r.stdout}`)) r = await runCode(lang, String(c.program));
+        const out = `${r.stdout}\n${r.stderr}`;
+        const verdict = /CLAIM:\s*FALSE/i.test(out) ? 'false' : /CLAIM:\s*TRUE/i.test(out) ? 'true' : 'unknown';
+        return { claim: String(c.claim || ''), sentence: String(c.sentence || ''), program: String(c.program), output: out.trim().slice(0, 800), verdict };
+      });
+      for (const t of tested) if (t) behavior.push(t);
+      // Every test goes to the judge with its observed output; the test's own verdict is only a hint.
+      const failed = behavior.filter((t) => t.verdict !== 'unknown' || /DETAIL:/i.test(t.output));
+      if (behavior.some((t) => t.verdict === 'false') || failed.some((t) => /may|can|might/i.test(t.sentence))) {
+        const fixPrompt = edpressoBehaviorFixPrompt({
+          title,
+          text: prose,
+          results: failed.map((t, i) => `## ${i + 1}. ${t.claim} (test verdict: ${t.verdict})\nSentence: ${t.sentence}\nProgram:\n\`\`\`\n${t.program}\n\`\`\`\nOutput:\n${t.output}`).join('\n\n'),
+        });
+        let fixes: any[] = [];
+        try { fixes = (parseJsonLoose(await openaiJSON(fixPrompt)) as any)?.fixes || []; } catch (e: any) { if (getAbortSignal()?.aborted) throw e; }
+        for (const f of fixes) {
+          const original = String(f?.original || '').trim(), corrected = String(f?.corrected || '').trim();
+          if (!original || !corrected || original === corrected || !draft.includes(original)) continue;
+          if (corrected.length > original.length * 2 + 120) continue;
+          if (/\b(tested|testing|the tests?|observed|in this case)\b/i.test(corrected) && !/\b(tested|testing|the tests?|observed|in this case)\b/i.test(original)) continue;
+          draft = draft.split(original).join(corrected);
+          applied.push({ kind: 'behavior', original, corrected, why: f?.why || '' });
+        }
+        stageLog('claim-check-behavior-fix', fixPrompt, { failed: failed.length }, { fixes });
+      }
+      stageLog('claim-check-behavior', prompt, { claims: claims.length }, { behavior: behavior.map((b) => ({ claim: b.claim, verdict: b.verdict })) });
+    }
+    const result = { applied, messages, checkedMessages: quoted.length, behavior: behavior.map((b) => ({ claim: b.claim, verdict: b.verdict })) };
     emit({ type: 'data', name: 'claim-check', payload: result });
     return result;
   });
@@ -1992,14 +2206,31 @@ export async function runEdpressoPipeline(input: EdpressoInput, emit: Emit): Pro
   const docCheck = await stage('doc-check', async () => {
     // Only documentation about this topic: a page that shares words with the title or keyword.
     const topic = new Set(contentWords(`${title} ${primaryKeyword}`));
-    const docs = verifiedLinks.filter((l) => l.kind === 'external')
+    let docs: { url: string }[] = verifiedLinks.filter((l) => l.kind === 'external')
       .map((l) => ({ l, score: contentWords(`${l.title} ${l.topic} ${l.url.replace(/[-/_.]/g, ' ')}`).filter((w) => topic.has(w)).length }))
       .filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 2).map((x) => x.l);
+    // No documentation in the research: ask search for the official docs or specification of the subject.
+    if (!docs.length) {
+      try {
+        const found = await openaiSearch(`Give the URLs of 1–2 official documentation or specification pages (from the language's, tool's, or standard's own website, or the original standard body; never blogs or tutorials) that define or describe: ${title}. Return only the URLs, one per line.`);
+        docs = [...new Set(found.match(/https?:\/\/[^\s)\]>"']+/g) || [])].filter((u) => !/educative\.io|medium\.com|geeksforgeeks|w3schools|stackoverflow|youtube/i.test(u)).slice(0, 2).map((url) => ({ url }));
+      } catch (e: any) { if (getAbortSignal()?.aborted) throw e; }
+    }
     if (!docs.length) return { skipped: 'no official documentation found', corrections: [] as any[] };
-    const texts = (await Promise.all(docs.map(async (l) => ({ url: l.url, text: (await fetchPageText(l.url)).replace(/\s+/g, ' ').trim() }))))
+    const texts = (await Promise.all(docs.map(async (l) => ({ url: l.url, text: (await fetchPageText(l.url).catch(() => '')).replace(/\s+/g, ' ').trim() }))))
       .filter((d) => d.text.length > 200);
     if (!texts.length) return { skipped: 'documentation could not be read', corrections: [] as any[] };
-    const docsStr = texts.map((d) => `## ${d.url}\n${d.text.slice(0, 14000)}`).join('\n\n');
+    // Long pages (a whole specification) are cut to the passages about this topic, not their first pages.
+    const excerpt = (text: string) => {
+      if (text.length <= 14000) return text;
+      const terms = [...new Set([...contentWords(`${title} ${primaryKeyword}`), ...[...draft.matchAll(/`([^`\n]{1,30})`/g)].map((m) => m[1].toLowerCase())])].filter((w) => w.length > 1);
+      const win = 1200;
+      const chunks = Array.from({ length: Math.ceil(text.length / win) }, (_, i) => ({ i, t: text.slice(i * win, (i + 1) * win) }));
+      const scored = chunks.map((c) => ({ ...c, score: terms.reduce((n, w) => n + (c.t.toLowerCase().split(w).length - 1), 0) }));
+      const best = scored.sort((a, b) => b.score - a.score).slice(0, 11).sort((a, b) => a.i - b.i);
+      return best.map((c) => c.t).join(' … ');
+    };
+    const docsStr = texts.map((d) => `## ${d.url}\n${excerpt(d.text)}`).join('\n\n');
     const prompt = edpressoDocCheckPrompt({ title, docs: docsStr, answer: draft });
     let parsed: any = {};
     try { parsed = parseJsonLoose(await openaiJSON(prompt)); } catch (e: any) { if (getAbortSignal()?.aborted) throw e; }
@@ -2029,7 +2260,7 @@ export async function runEdpressoPipeline(input: EdpressoInput, emit: Emit): Pro
     const topicWords = new Set(contentWords(`${title} ${primaryKeyword}`));
     const score = (l: VerifiedLink) => contentWords(`${l.title} ${l.topic} ${l.url.replace(/[-/]/g, ' ')}`).filter((w) => topicWords.has(w)).length;
     const isPresent = (l: VerifiedLink) => present.includes(normalizeUrl(l.url)) || present.includes(normalizeUrl(l.finalUrl));
-    const internal = verifiedLinks.filter((l) => l.kind === 'internal' && !isCoursePage(l.url) && !courseSet.has(normalizeUrl(l.url)) && !otherLanguage(l.url, l.title || '', classified.language));
+    const internal = verifiedLinks.filter((l) => l.kind === 'internal' && !isCoursePage(l.url) && !courseSet.has(normalizeUrl(l.url)) && !otherLanguage(l.url, l.title || '', classified.language, title));
     const external = verifiedLinks.filter((l) => l.kind === 'external');
     const want: string[] = [];
     if (!internal.some(isPresent)) {
@@ -2140,7 +2371,7 @@ export async function runEdpressoPipeline(input: EdpressoInput, emit: Emit): Pro
     for (const f of found) if (!candMap.has(normalizeUrl(f.url))) candMap.set(normalizeUrl(f.url), f);
     const bodyLinked = new Set([...protectWidgets(draft).body.matchAll(MD_LINK_RE)].filter((m) => !m[1]).map((m) => normalizeUrl(stripTracking(m[3]))));
     const candidates = [...candMap.values()]
-      .filter((c) => !exclude.has(normalizeUrl(c.url)) && normWords(c.title) !== ownTitle && !otherLanguage(c.url, c.title, classified.language))
+      .filter((c) => !exclude.has(normalizeUrl(c.url)) && normWords(c.title) !== ownTitle && !otherLanguage(c.url, c.title, classified.language, title))
       .slice(0, 25);
     if (!candidates.length) return { skipped: 'no candidate Answers', queries };
 
@@ -2166,7 +2397,7 @@ export async function runEdpressoPipeline(input: EdpressoInput, emit: Emit): Pro
         : usedCands.has(ci) ? 'candidate already used'
         : !anchor || anchor.split(/\s+/).length > 5 || GENERIC_ANCHOR_RE.test(anchor) || /[`*\[\]]/.test(anchor) ? 'bad anchor'
         : !relatesToCourse(anchor, cand.title) ? 'anchor not about the linked Answer'
-        : otherLanguage(cand.url, cand.title, classified.language) ? `about another language (${otherLanguage(cand.url, cand.title, classified.language)})`
+        : otherLanguage(cand.url, cand.title, classified.language, title) ? `about another language (${otherLanguage(cand.url, cand.title, classified.language, title)})`
         : '';
       if (why) { rejected.push({ ...pick, why }); continue; }
       // The anchor must be in the answer, outside inline code and existing links.
@@ -2374,7 +2605,33 @@ export async function runEdpressoPipeline(input: EdpressoInput, emit: Emit): Pro
     return result;
   });
 
-  draft = stripFaqCourseLinks(dropFaqBodyCopies(fixIntroAfterImage(removeSlidesRetelling(fixWhatIsHeadings(cleanTakeaways(dedupeFaqs(dropWidgetHeadings(moveLineExplanations(draft)), authorFaqs)))))));
+  // 8d) Repetition — one idea, one place. Rules in the writer prompt reduce repetition but don't remove it,
+  // and later stages (links, claim fixes, transitions) can add it back, so a focused editor runs last.
+  // It may only cut or shorten; code checks every edit before applying it.
+  await stage('repetition', async () => {
+    const prompt = edpressoRepetitionPrompt({ title, answerType: classified.answerType, text: draft.replace(CODE_TAG_RE, '[program]').replace(/\[image\][\s\S]*?\[\/image\]/g, '[image]') });
+    let plan: any = {};
+    try { plan = parseJsonLoose(await openaiJSON(prompt)) || {}; } catch (e: any) { if (getAbortSignal()?.aborted) throw e; }
+    const before = draft;
+    const result = applyRepetitionPlan(draft, plan, { courseLinks, keepClosing: classified.answerType === 'comparison' });
+    draft = result.markdown;
+    stageLog('repetition', prompt, { words: countBodyWords(before), before }, { plan, applied: result.applied, skipped: result.skipped });
+    const payload = { ideas: plan.ideas || [], applied: result.applied, skipped: result.skipped, notes: plan.notes || [] };
+    emit({ type: 'data', name: 'repetition', payload });
+    return payload;
+  });
+
+  // Never link an Answer to itself: the live page it replaces, or a page with its own title's slug.
+  {
+    const own = new Set<string>([normalizeUrl(`https://www.educative.io/answers/${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`)]);
+    const target = parseAnswerId(input.existingAnswerUrl);
+    if (target && isEducativeConfigured()) {
+      try { const ex = await getAnswer(target); if (ex.url) own.add(normalizeUrl(`https://www.educative.io/answers/${ex.url}`)); } catch {}
+    }
+    draft = stripLinksTo(draft, own);
+  }
+  draft = cleanAddedFaqQuestions(draft, authorFaqs);
+  draft = moveSectionsBeforeFaq(removeOrphanQuizLeadIn(stripFaqCourseLinks(dropFaqBodyCopies(fixIntroAfterImage(removeSlidesRetelling(fixWhatIsHeadings(cleanTakeaways(dedupeFaqs(dropWidgetHeadings(moveLineExplanations(draft)), authorFaqs)))))))));
 
   // 9) Assemble — write image URLs into their tags so the Markdown is self-contained.
   const final = await stage('assemble', async () => {
@@ -2438,7 +2695,7 @@ export async function runEdpressoPipeline(input: EdpressoInput, emit: Emit): Pro
   // Answer the author linked. A failure here keeps the local Shot; it can be sent again from the Shot page.
   const replaceId = parseAnswerId(input.existingAnswerUrl);
   if (replaceId) final.edpresso.replacesAnswer = { shotId: replaceId, editorUrl: answerEditorUrl(replaceId) };
-  if (isEducativeConfigured()) {
+  if (isEducativeConfigured() && !input.skipEducative) {
     await stage('educative', async () => {
       try {
         if (input.existingAnswerUrl?.trim() && !replaceId) throw new Error(`Not an Answer editor link: ${input.existingAnswerUrl}`);

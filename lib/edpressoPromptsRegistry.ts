@@ -30,3 +30,6 @@ export const edpressoFaqAnswerPrompt          = registerPrompt('edpresso-faq-ans
 export const edpressoAssessPrompt             = registerPrompt('edpresso-assess',              P.edpressoAssessPrompt,             'edpresso');
 export const edpressoClaimCheckPrompt         = registerPrompt('edpresso-claim-check',         P.edpressoClaimCheckPrompt,         'edpresso');
 export const edpressoMessageReproPrompt       = registerPrompt('edpresso-message-repro',       P.edpressoMessageReproPrompt,       'edpresso');
+export const edpressoBehaviorClaimsPrompt     = registerPrompt('edpresso-behavior-claims',     P.edpressoBehaviorClaimsPrompt,     'edpresso');
+export const edpressoBehaviorFixPrompt        = registerPrompt('edpresso-behavior-fix',        P.edpressoBehaviorFixPrompt,        'edpresso');
+export const edpressoRepetitionPrompt         = registerPrompt('edpresso-repetition',          P.edpressoRepetitionPrompt,         'edpresso');

@@ -6,7 +6,12 @@ export function sanitizeText(input: string): string {
   return input
     .replace(/[\u2018\u2019\u201A\u201B\u2032]/g, "'")
     .replace(/[\u201C\u201D\u201E\u201F\u2033]/g, '"')
-    .replace(/[\u2013\u2014\u2015]/g, '-')
+    // An em dash between words becomes a comma ("phases—Inception" → "phases, Inception"); en dashes in ranges become hyphens.
+    // A pair of em dashes around an aside becomes parentheses ("four phases—A, B, and C—while" → "four phases (A, B, and C) while").
+    .replace(/\s*[\u2014\u2015]\s*([^\u2014\u2015.\n]{1,120}?)\s*[\u2014\u2015]\s*/g, ' ($1) ')
+    .replace(/\s*[\u2014\u2015]\s*/g, ', ')
+    .replace(/,\s*([,.;:!?])/g, '$1')
+    .replace(/\u2013/g, '-')
     .replace(/\u2026/g, '...')
     .replace(/\u00a0/g, ' ');
 }

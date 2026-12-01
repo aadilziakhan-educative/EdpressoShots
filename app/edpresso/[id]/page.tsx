@@ -18,7 +18,7 @@ const StageOutputs = dynamic(
 
 const STAGE_ORDER = [
   'classify', 'competitor-research', 'link-discovery', 'faq-check', 'link-verify', 'outline', 'quote-check', 'writer',
-  'reviewer', 'word-count', 'author-faqs', 'code-check', 'claim-check', 'coverage', 'keyword-cap', 'word-trim', 'link-guard', 'course-links', 'doc-check', 'body-links', 'related-answers', 'faq-links', 'seo-meta', 'image-plan', 'images', 'transitions', 'assemble', 'educative',
+  'reviewer', 'word-count', 'author-faqs', 'code-check', 'claim-check', 'coverage', 'keyword-cap', 'word-trim', 'link-guard', 'course-links', 'doc-check', 'body-links', 'related-answers', 'faq-links', 'seo-meta', 'image-plan', 'images', 'transitions', 'repetition', 'assemble', 'educative',
 ];
 
 type View = 'preview' | 'copy' | 'links' | 'edit' | 'debug';

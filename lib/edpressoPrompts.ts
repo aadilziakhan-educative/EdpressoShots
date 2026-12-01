@@ -213,8 +213,9 @@ ${args.verifiedLinks}
 - Hook (required): plan one opening hook that makes the reader stop. Prefer, in order: (1) a real quote from a recognized person, from the research, that is directly about this topic; (2) a surprising, sourced fact or statistic; (3) a concrete real-world scenario in which the reader hits this exact problem (for example "filtering a summer sale so no winter products appear"). Never invent a quote or attribute one loosely; never use a generic quote that would fit any article. A quote is used only if its sourceUrl is the page where those exact words appear: every quote is checked against its source page, and an unconfirmed quote is replaced by the fallbackHook. Plan the bridge: one sentence that ties the hook to the topic. Always plan a fallbackHook too: a sourced fact or a concrete scenario (never a quote). The hook must be surprising or concrete; never a plain restatement of a default value or of a key takeaway.
 - Links: assign a verified link to a section only when that section really discusses the link's subject. Leave a link out rather than plan a sentence around it (an Answer comparing operating systems doesn't say they "differ in 32-bit and 64-bit systems" just to link that page).
 - Optionally plan one more quote (sectionQuote) for a section break, only if the research has a real, relevant one; it must be followed by a sentence that connects it to that section.
-- Choose the other authority elements from the research brief: facts or statistics with sources, the creator and year of the language, library, tool, or function (one clause), what the name stands for, official docs. Prefer these over anecdotes.
+- Choose the other authority elements from the research brief: facts or statistics with sources, what the name stands for, official docs. Prefer these over anecdotes. Plan the creator and year only in a concept or technology Answer whose subject is that creation; never in an error, how-to, or function Answer, where history is filler.
 - Running example: for a function, method, how-to, algorithm, or concept, plan one running example (concrete values or a small dataset) and reuse it across every method or step, so readers compare techniques on the same input or follow one example as it builds up. For a comparison or a technology overview, do not plan one: each point gets its own small, concrete example that shows that point best, and runningExample is empty. For data topics, prefer a real built-in or well-known dataset (for example R's mtcars or PlantGrowth, seaborn's tips) over made-up values. The example must make the Answer's point visible when the code runs: every program is executed, so if the Answer shows that a setting changes the result, pick data and parameters where it really does (for example, iris with centers = 3 is so easy that every k-means start finds the same answer; centers = 5 or overlapping simulated clusters show different local minima).
+- Idea homes (ideaHomes): list the Answer's 4–8 key points and give each exactly one home section that explains it. Beyond its home, a point may appear once more, as a key takeaway or a short FAQ answer; notes, "Points to remember", transitions, Pause and think, captions, and the closing never restate it. Plan notes and "Points to remember" only for gotchas no section covers.
 - Plan one "pause and think" question (pauseQuestion): a short open question a reader is likely to wonder about at that point (an edge case, a common confusion, or a likely follow-up search), with a 1–3 sentence answer, placed right after the section that raises it. It must not repeat an FAQ. Skip it only for error Answers under 150 planned words.
 - Images: plan exactly ${args.imageCount}. Put the "image" element on the section(s) where a picture teaches the most (a step-by-step walkthrough, an architecture, a data layout, a before/after, or how a fix changes the state). Never decorative, and at most one image per section.
 - FAQs: keep every author FAQ word for word, then add questions from the candidates list, in its order (most relevant first), that the body does not already answer and that are not duplicates of an author FAQ. ${args.faqTarget} Every added candidate must be about this Answer's exact question, not the broader field. Author FAQs are always included, even broad ones; answer those accurately and briefly, tying the answer back to this Answer's topic where it fits naturally. When the research lists common errors or warnings, an FAQ about the most searched one is welcome.
@@ -233,6 +234,7 @@ Return ONLY a JSON object:
   "runningExample": "<the concrete values or dataset reused across methods or steps>",
   "pauseQuestion": { "question": "<open question>", "answer": "<1–3 sentence answer>", "afterHeading": "<heading of the section that raises it>" } | null,
   "keyTakeaways": ["<planned takeaway>", "..."],
+  "ideaHomes": [ { "idea": "<a key point readers must get>", "home": "<heading of the one section that explains it>" } ],
   "sections": [
     {
       "heading": "<heading text>",
@@ -302,8 +304,9 @@ ${args.verifiedLinks}
 - Short, easy sentences. Each paragraph has one theme and opens with its key point. Split long paragraphs; merge stray one-liners.
 - No vague claims ("the best", "better") without saying in what way (faster, less memory, proven, cheaper). Name the scenarios when something fails. No hyperbole ("gazillion", "blazing fast").
 - No flowery language, no clichés, no filler. Every element must be necessary. Anything you mention is a promise; cover it.
-- Say each point once. For an algorithm or procedure, give its general steps as a numbered list (one or two lines each) or as "### Step N:" subsections when a step needs a paragraph, code, or an image; Google lists these in list snippets. A Slides widget is the dry run of those steps on the example: never retell it in prose or a list afterward. FAQ answers never copy a body sentence or a takeaway word for word. The key takeaways, the comparison table, and the closing must not restate each other: the table compares, the closing adds a decision rule or a next step. Don't write consecutive sections that make the same point in different words (why it matters / the problem it solves / how it changes the result): merge them.
-- State each fact at most twice in the whole Answer (for example once in the body and once in a takeaway or FAQ); the hook never repeats a takeaway.
+- Say each point once. For an algorithm or procedure, give its general steps as a numbered list (one or two lines each) or as "### Step N:" subsections when a step needs a paragraph, code, or an image; Google lists these in list snippets. A Slides widget is the dry run of those steps on the example: never retell it in prose or a list afterward. FAQ answers never copy a body sentence or a takeaway word for word. Answer what someone typing the question means: if its wording points to another language or context (for example "the read() method on a file object" is a Python question), answer that first in one sentence, then relate it to this topic. Never reinterpret a question to fit this Answer. The key takeaways, the comparison table, and the closing must not restate each other: the table compares, the closing adds a decision rule or a next step. Don't write consecutive sections that make the same point in different words (why it matters / the problem it solves / how it changes the result): merge them.
+- State each fact at most twice in the whole Answer (for example once in the body and once in a takeaway or FAQ); the hook never repeats a takeaway. The outline's ideaHomes name the one section that explains each key point: explain it there only. Notes, "Points to remember", transitions, Pause and think, image captions, line explanations, and the closing add something new or are cut; never write a sentence that summarizes what the reader just read ("This shows that…", "The result is…") unless it adds a fact.
+- In an Answer about a concept, process, or format without a programming language, never present a mistake or trade-off as a quoted message ("\`Error: treating X like Y\`", "\`Warning: …\`") with "Cause:"/"Fix:" labels: describe the mistake in a plain sentence.
 - Troubleshooting advice ("if X seems to do nothing, check Y") must name only real causes; check each one against how the function actually works.
 - Never invent example numbers or outputs ("Suppose one fit returns 22.6…"). Every program is run, so quote real values from what the programs print, or describe the result without numbers.
 - When you recommend a specific value (nstart = 25), say why in one sentence: the source that recommends it or the reasoning (for example, the chance that all starts miss the best solution shrinks quickly with more starts, and 25 is the common textbook choice), and cite it if the research has a source.
@@ -439,7 +442,7 @@ Try:
 
 8. Notes and warnings use blockquotes: "> **Note:** …". If the outline has a sectionQuote, open that section with it as a blockquote ("> "<exact quote>" — <Name>, <role>") followed by one sentence that connects it to the section.
 
-8b. Authority details: state the creator and year in one clause only for the exact thing they created and only when the research names them (for example "NumPy, created by Travis Oliphant in 2005, …"). Never attach a language's creator to a function, module, or feature they did not personally create, and never mention the language's creator at all unless the language itself is the subject; if the research does not name the creator of the exact subject, leave the origin out. State what the name stands for when it is an abbreviation ("\`grepl()\` stands for "grep logical"").
+8b. Authority details: never add history (creators, release years, authors) to an error, how-to, or function Answer. In a concept or technology Answer, state the creator and year in one clause only for the exact thing they created and only when the research names them (for example "NumPy, created by Travis Oliphant in 2005, …"). Never attach a language's creator to a function, module, or feature they did not personally create, and never mention the language's creator at all unless the language itself is the subject; if the research does not name the creator of the exact subject, leave the origin out. State what the name stands for when it is an abbreviation ("\`grepl()\` stands for "grep logical"").
 
 9. End with, in this order:
    a. If the outline says includeQuiz is true: one sentence inviting the reader to check their understanding, then a Quiz widget placeholder with 3 multiple-choice questions, 4 options each:
@@ -513,7 +516,7 @@ ${args.verifiedLinks}
 7. No vague claims, hyperbole, flowery language, clichés, anecdotes, or first-person stories. Tone is authoritative and positive.
 8. Every technical claim is correct. Code compiles, runs, prints output, and every "**Line N:**" reference points to the right line, counting the program's first line as Line 1. Remove any line-number comments ("# 1", "// 2") from code. Every variable or function named in the text has exactly that name in the code. Fix the code or the text if they disagree. A program that demonstrates a behavior must make it visible in its output; never claim a difference or speedup the output won't show.
 9. Every URL appears in the verified links list. No sentence exists only to hold a link ("If R basics are familiar…", "Experts recommend…"): delete it, or move its link onto a sentence the Answer needs anyway. No sentence points the reader to a course or path ("this course", "to learn more", "check out", "take a look", "enroll"), including in the closing section; rewrite such a sentence so its link sits on words it needs anyway, or remove the sentence. Remove any other link (keep its anchor text as plain text). Anchors are descriptive words, never "click here".
-9b. No keyword is bolded just to highlight it. A creator or year appears only for the exact subject (never the language's creator in an Answer about a function or feature). Search the draft for each target keyword written word for word; wherever that exact wording is not grammatical English in its sentence, rewrite the phrase (for example "why re.sub python usage matters" → "why Python's \`re.sub()\` matters"). Target keywords appear in natural, grammatical wording with correct capitalization. Rewrite any phrase where a keyword was pasted verbatim and reads wrong (for example "\`reversed()\` python for…" → "the Python \`reversed()\` function for…").
+9b. No keyword is bolded just to highlight it. A creator or year appears only for the exact subject, and only in a concept or technology Answer; delete history sentences ("Git, created by Linus Torvalds in 2005, …") from error, how-to, and function Answers. Search the draft for each target keyword written word for word; wherever that exact wording is not grammatical English in its sentence, rewrite the phrase (for example "why re.sub python usage matters" → "why Python's \`re.sub()\` matters"). Target keywords appear in natural, grammatical wording with correct capitalization. Rewrite any phrase where a keyword was pasted verbatim and reads wrong (for example "\`reversed()\` python for…" → "the Python \`reversed()\` function for…").
 10. Keyword popups use the exact syntax "#key# term: definition #key#", appear 2–5 times, and only explain jargon. Read each sentence with the popup replaced by its term alone; it must still be correct, with sentence punctuation after the closing #key#. Remove popups that merely repeat a target keyword or wrap a command, and fix keywords inserted with wrong casing or broken grammar.
 11. Keep every [image] tag the draft has; never remove or merge images. Widget syntax is intact: [code]…[/code] with Language, Caption, and a fenced block; [table]…[/table] with "Table title:"; [image][Description]…[/Description][Caption]…[/Caption][/image]; and [[X widget]]…[[/X widget]] placeholders.
 12. The Quiz token (if any) comes after a sentence inviting the reader to check their understanding; the FAQ token comes last. Closing: ${args.closingRule}
@@ -528,6 +531,7 @@ ${args.verifiedLinks}
 16i. Parallel items get numbered subheadings: when a section covers two or more parallel items (warnings, errors, edge cases, steps, methods, scenarios, tips), give each its own "###" subheading, numbered with a label that fits the content and named by what it is ("### Issue 1: \"did not converge in 10 iterations\" warning", "### Issue 2: nstart is ignored when centers is a matrix", "### Step 1: …", "### Method 1: …", "### Scenario 1: …"). Use the exact message text in the subheading when the item is an error or warning. Each subsection opens with one sentence that answers it directly (the cause and the fix, or what the step does). Google lists these subheadings in AI overviews and list snippets. A section with a single item needs no subheading.
 16h. No fact is stated more than twice; the hook doesn't repeat a takeaway; troubleshooting tips name only real causes; no "see …" link pointers; no heading repeats the title; no bolded search phrase pasted into a sentence.
 16g. When the Answer has code, the first runnable program comes in the first third of the body. No invented example numbers. Recommendations are stated identically everywhere. Captions and image descriptions are true of the code and data. No prose or list retells the dry run a Slides widget shows (the algorithm's general steps are not a retelling). Headings read the way people search (never "What is <task phrase>?" or "What is Differences between …?"; write "What are the differences between …?").
+16e2. Every heading names what its own section answers: a section that defines the subject is headed "What is <subject>?", never with a question another section answers (such as "What are the phases…" over a definition). Follow the ideaHomes in the outline: a sentence that restates a point explained in another section is cut unless it adds a new fact.
 16f. Terminal widget: ${args.terminalRule}
 17. Keep every [[Pause and think widget]], [[Terminal widget]], and [[Callout widget]] intact (unless 16f says to remove a Terminal widget). A Terminal widget has a "Setup:" part (non-interactive commands that prepare the environment) and a "Try:" part (commands that work in that environment and never open an editor or wait for input). No program only echoes or prints the commands it describes; replace such a program with one that really runs them, or with the Terminal widget.
 
@@ -566,7 +570,7 @@ ${args.widgets}
 # Rules
 - Keep every question, in the same order, with its wording unchanged. Do not add or remove questions.
 - Check every answer, option, correct-answer letter, explanation, and code snippet for technical accuracy against the official behavior of the language or tool. Fix anything wrong or unverifiable; if a claim cannot be stated accurately, replace it with a correct, simpler statement.
-- FAQ answers: 1–3 sentences, the direct answer first, correct casing, natural grammar. A short fenced code snippet is allowed. Answer exactly the question asked; cut anything that drifts to another point (for example, cluster label permutation in an answer about why results repeat).
+- FAQ answers: 1–3 sentences, the direct answer first, correct casing, natural grammar. A short fenced code snippet is allowed. Answer exactly the question asked; cut anything that drifts to another point (for example, cluster label permutation in an answer about why results repeat). Answer what someone typing the question means: if its wording points to another language or context (for example "the read() method on a file object" is a Python question), answer that first in one sentence, then relate it to this topic. Never reinterpret a question to fit this Answer.
 - Recommendations (defaults, ranges, thresholds) must match the Answer body word for word in substance (if the body recommends 20 to 50, the FAQ doesn't say 10 to 50).
 - Quiz: exactly one correct option per question; the "Correct answer" letter must match it; distractors must be plausible but clearly wrong.
 - Remove any URL that is not in the verified links list (keep its anchor text).
@@ -653,6 +657,7 @@ ${args.sentences}
 # Rules
 - Use the course description ("teaches: …") to choose: the anchor must name something that course teaches. When the course teaches a whole language (a general course or path), anchor it on the language or one of its core features as named in a sentence ("R's stats package", "base R", "R functions"), not on a topic-specific phrase like "random starting centroid configurations".
 - Different course links get different anchor phrases.
+- The linked page must be about the same meaning the words have in their sentence: "iterations" of a software process is not "iteration" in programming loops, and "debugging workflows" is not what a course on an AI coding assistant teaches. When no candidate matches the meaning, skip it.
 - For each course link, give up to three options, best first: candidate sentences whose topic relates most closely to what the course teaches. Use different sentences for different courses.
 - anchor: one to five consecutive plain words copied exactly from that sentence: a fact, a keyword, a concept name, or an example (for example "random starting centers", "local minimum", "reproducible analysis"). The anchor must not contain any backtick or inline code. It must be a complete noun phrase that names a concept related to what the course teaches (for an R course: an R feature, function family, data structure, or task, not a generic word such as "runtime") and reads well as a link on its own: never a fragment such as "running R's", never an anchor followed directly by inline code it modifies ("[base R] \`stats::kmeans()\`"), never ending in a possessive ("R's"), and never a verb phrase. A single word such as "R" is too short; "base R", "R functions", or "R's stats package" work. Never words inside backticks, never the course's name, never words starting with "learn", "master", or "explore", and never generic words that say nothing about the topic ("the first method", "this approach", "the example").
 
@@ -1078,7 +1083,7 @@ ${args.faqs}
 ${args.candidates}
 
 # Rules
-- At most one link per FAQ answer; skip an answer when no candidate explains something it mentions. Never force a link.
+- At most one link per FAQ answer; skip an answer when no candidate explains something it mentions. Never force a link. The linked page must be about the same meaning the words have in their sentence: "iterations" of a software process is not "iteration" in programming loops, and "debugging workflows" is not what a course on an AI coding assistant teaches. When no candidate matches the meaning, skip it.
 - Use each candidate at most once. Prefer candidates marked "(not linked in the body yet)".
 - anchor: 1–5 consecutive words copied exactly from the answer, naming the concept, function, or error the linked Answer explains (for example "k-means algorithm", "local optimum"). Never words inside backticks, never the whole sentence, never generic words ("here", "this", "more").
 - Don't link the question; only the answer.
@@ -1102,7 +1107,7 @@ ${args.questions}
 
 # Rules
 - 1–3 sentences each, the direct answer first, technically accurate. A short fenced code snippet is allowed.
-- When a question is broader than this Answer's topic, answer it briefly and correctly, then tie it back to this topic in one clause where that fits naturally.
+- When a question is broader than this Answer's topic, answer it briefly and correctly, then tie it back to this topic in one clause where that fits naturally. Answer what someone typing the question means: if its wording points to another language or context (for example "the read() method on a file object" is a Python question), answer that first in one sentence, then relate it to this topic. Never reinterpret a question to fit this Answer.
 - No links.
 
 Return ONLY a JSON object:
@@ -1184,4 +1189,72 @@ ${args.messages}
 # Output
 Return ONLY JSON: { "programs": [ { "message": <number>, "program": "<complete program>" } ] }
 Skip a message (leave it out) only if it cannot be triggered from a standalone program (for example a compiler error).`;
+}
+
+// ---------------------------------------------------------------------------
+// Behavior claims — testable statements in the prose, checked by running tiny programs
+// ---------------------------------------------------------------------------
+export function edpressoBehaviorClaimsPrompt(args: { title: string; language: string; text: string }): string {
+  return `You are fact-checking the Educative Answer titled "${args.title}". Find the statements in its text (key takeaways, body, notes, "Points to remember", Pause and think, and FAQ answers) that make a specific, testable claim about how ${args.language} or its functions behave: what a function returns, what it keeps or drops, how it orders or sorts, defaults, how it treats missing values or other types, whether it warns or errors, and how two functions differ. Skip opinions, recommendations, history, and claims already shown by the Answer's own program output.
+
+For each claim (at most 8, the ones a reader is most likely to rely on), write the smallest complete ${args.language} program that tests it on concrete inputs. The program must print one line "CLAIM: TRUE" if the behavior holds or "CLAIM: FALSE" if it does not, then one line "DETAIL: <the observed values>". Catch errors and warnings so it always finishes. Use only the standard library. Test the claim as stated, across its whole scope: a general rule or a claim that two functions behave alike must be tested on every kind of input it covers, and it holds only if it holds for all of them. Always include character input, numeric input, and input that is already of the result type with something unusual about it (for example a factor with an unused level, an ordered factor, a value with NA). For example, "levels are sorted lexicographically" must also be tested on numeric input, and "as.factor(x) behaves like factor(x)" must also be tested on a factor with unused levels. Make each test's inputs match what the sentence describes, so a correct claim isn't reported false. A hedged claim ("may drop", "can change") is TRUE only if a test input actually shows that behavior; print DETAIL with the before and after values so a reader can see what happened.
+
+# Answer text
+${args.text}
+
+# Output
+Return ONLY JSON:
+{ "claims": [ { "claim": "<the claim in your words>", "sentence": "<one sentence from the text that states it, copied exactly>", "program": "<complete program>" } ] }`;
+}
+
+export function edpressoBehaviorFixPrompt(args: { title: string; results: string; text: string }): string {
+  return `These claims in the Educative Answer titled "${args.title}" were tested by running small programs on Educative. Judge each claim from the observed output (the DETAIL values), not only from the test's own CLAIM verdict: a test can be wrong in either direction. A claim is false if the observed behavior contradicts it on any input it covers; a hedged claim ("may drop unused levels") is false if the behavior never appears. If a test was unfair (it tested something else, or its input doesn't match the sentence), ignore it. Otherwise, correct the sentence so it states the observed behavior, briefly and precisely, keeping the style, inline code, and links of the original. A claim with limited scope can be fixed by stating the scope (for example "character input is sorted as text; numeric input is sorted by value").
+
+# Tested claims, with the test program and its real output
+${args.results}
+
+# Answer text
+${args.text}
+
+Fix every sentence in the Answer text that states a false claim: the same claim is often repeated in the key takeaways, a note, "Points to remember", the comparison table's words, or an FAQ answer. Return one fix per sentence. Write each correction as a plain fact about the language, as documentation would; never mention tests, testing, "observed", or "in this case".
+
+# Output
+Return ONLY JSON:
+{ "fixes": [ { "original": "<the exact sentence from the Answer, copied character for character>", "corrected": "<the corrected sentence>", "why": "<the observed behavior>" } ] }`;
+}
+
+// ---------------------------------------------------------------------------
+// 28) Repetition — one idea, one place
+// ---------------------------------------------------------------------------
+export function edpressoRepetitionPrompt(args: { title: string; answerType: string; text: string }): string {
+  return `You are the final editor of the Educative Answer titled "${args.title}" (type: ${args.answerType}). Readers notice when the same point comes back in different words. Your only job: make each idea appear in one place, or two at most when the second place adds something.
+
+# How to work
+1. List the Answer's main ideas (for example "read() can return fewer bytes than requested", "read() vs fread()", "read() doesn't add a null terminator").
+2. For each idea, find every sentence, list item, note, callout, takeaway, Pause and think, closing section, and FAQ answer that states it, even in different words.
+3. When an idea appears 3 or more times, keep it in the body section that explains it (a key takeaway may keep its own version), and delete whole sentences that only restate it elsewhere: in "Points to remember", notes, transitions, and the closing section first. A second place may stay only if it adds a new fact, a reason, or a concrete case.
+4. For every edit, copy into "keptIn" the exact sentence elsewhere in the Answer that still states the idea after your edits. If you can't point to one, the sentence isn't a repetition: leave it.
+
+# Rules
+- Only delete whole sentences or list items ("corrected" is always ""). Never add facts, never reword sentences that don't repeat, never touch code, headings, Quiz questions, or FAQ questions (lines starting with "Q:").
+- Never cut a fact that appears only once: another form or option, an exception, a caveat, a version difference, a number, a name, or an error message. When a sentence repeats an idea but adds one of these, leave it.
+- Never edit key takeaways except to delete one that repeats another takeaway, and never edit the definition sentence of a "What is" section or the sentences of Syntax, Parameters, and Return value sections.
+- Never edit FAQ answers.
+- Never cut "**Line N:**" code explanations, or a method's own "use this when" guidance: when a closing section repeats per-method guidance, the closing is what goes.
+- Make few, high-value cuts: target the 3–6 worst repetitions, not every echo.
+- Keep every link: never cut a sentence or item that holds a link (markdown [text](url)); shorten around it instead.
+- Keep at least 3 key takeaways.
+- A closing section (for example "Choosing between…", "When to use…", "Summary") that only restates earlier points can be dropped as a whole: name its heading in "dropSections". ${args.answerType === 'comparison' ? 'This is a comparison Answer: never drop its "Which should you choose?" section.' : ''}
+- A Pause and think whose answer restates the body is not yours to rewrite; list it in "notes" instead.
+- Return nothing for ideas that appear at most twice.
+
+# Answer
+${args.text}
+
+# Output
+Return ONLY JSON:
+{ "ideas": [ { "idea": "<short idea>", "count": <places>, "keep": "<where it stays>" } ],
+  "edits": [ { "original": "<exact sentence or list item, copied character for character, without the list marker>", "corrected": "<shorter version, or \\"\\" to delete it>", "keptIn": "<exact sentence elsewhere that still states the idea>", "why": "<the idea it repeats>" } ],
+  "dropSections": [ "<exact heading text, without #>" ],
+  "notes": [ "<anything you could not fix>" ] }`;
 }
